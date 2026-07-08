@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentinel One AI — Digital Public Safety Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#040609;
+  --bg-grad-1:#0a0e1a;
+  --panel:#0d1220;
+  --line:#1c2740;
+  --line-soft:#141b2e;
+  --ink:#22d3ee;      /* signal cyan */
+  --ink2:#7c5cff;     /* signal violet */
+  --amber:#ffb454;
+  --rose:#ff5470;
+  --mint:#2ee6a6;
+  --text:#e7ecf7;
+  --muted:#7a879e;
+  --muted2:#4d5872;
+  --font-display:'Space Grotesk', sans-serif;
+  --font-body:'Manrope', sans-serif;
+  --font-mono:'JetBrains Mono', monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--font-body);}
+body{min-height:100vh;overflow-x:hidden;}
+h1,h2,h3,h4,.font-display{font-family:var(--font-display);}
+.font-mono{font-family:var(--font-mono);}
+::-webkit-scrollbar{width:9px;height:9px;}
+::-webkit-scrollbar-thumb{background:#1c2740;border-radius:6px;}
+::-webkit-scrollbar-thumb:hover{background:#26334f;}
+::-webkit-scrollbar-track{background:transparent;}
+
+#grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(124,92,255,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,92,255,0.05) 1px, transparent 1px);
+  background-size:42px 42px;
+  mask-image:radial-gradient(ellipse 70% 60% at 50% 0%, black, transparent 75%);
+}
+#aurora{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 620px 420px at 8% -6%, rgba(124,92,255,0.20), transparent 62%),
+    radial-gradient(ellipse 700px 460px at 96% 4%, rgba(34,211,238,0.16), transparent 62%),
+    radial-gradient(ellipse 500px 380px at 50% 100%, rgba(46,230,166,0.06), transparent 65%);
+}
+#particles{position:fixed;inset:0;z-index:0;pointer-events:none;}
+.noise{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0.025;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+.eyebrow{font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.2em;text-transform:uppercase;color:var(--ink);}
+.eyebrow .bar{display:inline-block;width:16px;height:1px;background:var(--ink);margin-right:8px;vertical-align:middle;}
+
+/* ---- Card system ---- */
+.card{
+  background:linear-gradient(155deg, rgba(255,255,255,0.035), rgba(255,255,255,0.008));
+  border:1px solid var(--line);
+  border-radius:16px;
+  position:relative;
+}
+.glow{position:relative;isolation:isolate;}
+.glow::before{
+  content:'';position:absolute;inset:0;border-radius:16px;padding:1px;z-index:0;pointer-events:none;
+  background:conic-gradient(from 220deg at 30% 0%, rgba(34,211,238,0.5), rgba(124,92,255,0.45) 35%, transparent 60%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  opacity:0.45; transition:opacity .4s ease;
+}
+.glow:hover::before{opacity:0.95;}
+.glow-strong::before{opacity:0.7;}
+.card > *{position:relative;z-index:1;}
+
+.chip{font-family:var(--font-mono);font-size:10.5px;padding:4px 10px;border-radius:99px;letter-spacing:0.03em;border:1px solid var(--line);display:inline-flex;align-items:center;gap:5px;}
+.chip-rose{color:var(--rose);border-color:rgba(255,84,112,0.35);background:rgba(255,84,112,0.09);}
+.chip-amber{color:var(--amber);border-color:rgba(255,180,84,0.35);background:rgba(255,180,84,0.09);}
+.chip-mint{color:var(--mint);border-color:rgba(46,230,166,0.35);background:rgba(46,230,166,0.09);}
+.chip-ink{color:var(--ink);border-color:rgba(34,211,238,0.35);background:rgba(34,211,238,0.09);}
+.chip-violet{color:var(--ink2);border-color:rgba(124,92,255,0.4);background:rgba(124,92,255,0.1);}
+
+.btn{font-family:var(--font-display);font-weight:600;letter-spacing:0.01em;border-radius:11px;padding:11px 20px;
+  border:1px solid var(--line);cursor:pointer;transition:all .18s ease;font-size:13.5px;}
+.btn-primary{background:linear-gradient(120deg, var(--ink), var(--ink2));color:#04060c;border:none;box-shadow:0 4px 18px rgba(34,211,238,0.16);}
+.btn-primary:hover{filter:brightness(1.08);box-shadow:0 6px 26px rgba(34,211,238,0.32);transform:translateY(-1px);}
+.btn-ghost{background:rgba(255,255,255,0.02);color:var(--text);}
+.btn-ghost:hover{border-color:var(--ink);color:var(--ink);}
+.btn:active{transform:scale(0.98);}
+
+/* ---- Sidebar ---- */
+.sidebar{width:252px;flex-shrink:0;min-height:100vh;border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto;background:rgba(6,9,16,0.4);}
+.nav-group-label{font-family:var(--font-mono);font-size:9.5px;letter-spacing:0.14em;color:var(--muted2);padding:16px 14px 6px;text-transform:uppercase;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:11px;color:var(--muted);cursor:pointer;font-size:13.5px;font-weight:600;transition:all .16s ease;border:1px solid transparent;margin-bottom:2px;position:relative;}
+.nav-item:hover{color:var(--text);background:rgba(255,255,255,0.03);}
+.nav-item.active{color:#fff;background:linear-gradient(90deg, rgba(34,211,238,0.14), rgba(124,92,255,0.08));border-color:rgba(34,211,238,0.3);}
+.nav-item.active .navicon{color:var(--ink);}
+.nav-item .navicon{width:17px;text-align:center;font-size:14px;color:var(--muted2);flex-shrink:0;}
+.nav-item .navbadge{margin-left:auto;font-family:var(--font-mono);font-size:9.5px;padding:1px 6px;border-radius:99px;background:rgba(255,84,112,0.16);color:var(--rose);}
+
+.view{display:none;}
+.view.active{display:block;animation:viewin .5s cubic-bezier(.2,.8,.2,1);}
+@keyframes viewin{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+.pulse-dot{width:7px;height:7px;border-radius:99px;background:var(--mint);position:relative;flex-shrink:0;}
+.pulse-dot::after{content:'';position:absolute;inset:-4px;border-radius:99px;background:var(--mint);opacity:0.5;animation:pulse 1.8s ease-out infinite;}
+@keyframes pulse{0%{transform:scale(0.6);opacity:0.6;}100%{transform:scale(2.6);opacity:0;}}
+
+.ring-wrap{position:relative;width:132px;height:132px;flex-shrink:0;}
+.ring-wrap svg{transform:rotate(-90deg);}
+.ring-bg{stroke:#151d33;}
+.ring-val{stroke-linecap:round;transition:stroke-dashoffset 1.2s cubic-bezier(.16,1,.3,1);}
+
+.upload-zone{border:1.5px dashed var(--line);border-radius:16px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .2s ease;background:rgba(255,255,255,0.012);}
+.upload-zone:hover{border-color:var(--ink);background:rgba(34,211,238,0.045);}
+
+.chat-bubble-ai{background:rgba(34,211,238,0.065);border:1px solid rgba(34,211,238,0.18);border-radius:16px 16px 16px 4px;}
+.chat-bubble-user{background:rgba(124,92,255,0.1);border:1px solid rgba(124,92,255,0.24);border-radius:16px 16px 4px 16px;}
+
+table{border-collapse:collapse;width:100%;}
+th{font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted2);text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);}
+td{padding:13px 16px;border-bottom:1px solid var(--line-soft);font-size:13px;}
+tr{transition:background .12s;}
+tr:hover td{background:rgba(255,255,255,0.02);}
+
+.edge-line{stroke:#243252;stroke-width:1.3;}
+.node-glow{filter:drop-shadow(0 0 7px currentColor);}
+
+.hexbtn{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:14px;}
+
+input, textarea, select{background:rgba(255,255,255,0.035);border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:var(--text);font-family:var(--font-body);font-size:13.5px;width:100%;outline:none;transition:border-color .15s;}
+input:focus, textarea:focus, select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(34,211,238,0.1);}
+label{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:0.02em;display:block;margin-bottom:7px;text-transform:uppercase;font-family:var(--font-mono);}
+
+.heat-cell{border-radius:6px;transition:transform .15s;cursor:default;}
+.heat-cell:hover{transform:scale(1.12);z-index:5;}
+
+.spinner{width:15px;height:15px;border-radius:99px;border:2px solid rgba(34,211,238,0.25);border-top-color:var(--ink);animation:spin .7s linear infinite;display:inline-block;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.kpi-num{font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.01em;}
+
+.role-pill{font-family:var(--font-mono);font-size:11px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);cursor:pointer;color:var(--muted);transition:all .15s;background:rgba(255,255,255,0.02);}
+.role-pill:hover{color:var(--text);border-color:#2a3a5c;}
+.role-pill.active{color:#04060c;background:linear-gradient(120deg,var(--ink),var(--ink2));border-color:transparent;font-weight:700;}
+
+.modtile{padding:18px;border-radius:16px;cursor:pointer;transition:all .2s ease;}
+.modtile:hover{transform:translateY(-3px);}
+.modtile .modicon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;margin-bottom:12px;}
+
+@media (max-width: 980px){ .sidebar{display:none;} .hide-mobile{display:none;} }
+</style>
+</head>
+<body>
+<div id="grid-bg"></div>
+<div id="aurora"></div>
+<canvas id="particles"></canvas>
+<div class="noise"></div>
+
+<div id="app-shell" style="position:relative;z-index:2;min-height:100vh;">
+  <div style="display:flex;">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div style="display:flex;align-items:center;gap:10px;padding:4px 10px 20px;">
+        <div class="hexbtn" style="background:linear-gradient(135deg,var(--ink),var(--ink2));color:#04060c;">S1</div>
+        <div>
+          <div class="font-display" style="font-size:14px;font-weight:700;letter-spacing:0.01em;">SENTINEL ONE</div>
+          <div style="font-size:9.5px;color:var(--muted2);font-family:var(--font-mono);letter-spacing:0.08em;">AI CORE · v1.0</div>
+        </div>
+      </div>
+
+      <div class="nav-group-label">Role View</div>
+      <div id="role-pills" style="display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px;"></div>
+
+      <div class="nav-group-label">Modules</div>
+      <div id="nav-list"></div>
+
+      <div style="margin-top:22px;padding:15px;border-radius:14px;background:rgba(34,211,238,0.05);border:1px solid rgba(34,211,238,0.14);">
+        <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;"><span class="pulse-dot"></span><span style="font-size:11px;color:var(--muted);font-weight:600;">System nominal</span></div>
+        <div class="font-mono" style="font-size:10.5px;color:var(--muted2);line-height:1.7;">
+          Uptime <span style="color:var(--mint);">99.94%</span><br>
+          Precision <span style="color:var(--ink);">96.2%</span><br>
+          Nodes tracked <span id="sidebar-nodes" style="color:var(--ink2);">1,284</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main style="flex:1;min-width:0;padding:24px 30px 70px;">
+      <!-- Topbar -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;flex-wrap:wrap;gap:14px;">
+        <div>
+          <div class="eyebrow"><span class="bar"></span><span id="topbar-eyebrow">OVERVIEW</span></div>
+          <h1 id="topbar-title" style="margin:6px 0 0;font-size:26px;font-weight:700;letter-spacing:-0.01em;">Command Dashboard</h1>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="card hide-mobile" style="padding:9px 16px;display:flex;align-items:center;gap:9px;border-radius:11px;border-color:var(--line);">
+            <span class="pulse-dot"></span><span style="font-size:12px;color:var(--muted);font-weight:600;">Live monitoring</span>
+          </div>
+          <div class="card" style="padding:9px 16px;border-radius:11px;font-family:var(--font-mono);font-size:12.5px;color:var(--ink);" id="topbar-clock">--:--:--</div>
+        </div>
+      </div>
+
+      <!-- ===== DASHBOARD VIEW ===== -->
+      <section id="view-dashboard" class="view active">
+
+        <!-- Hero strip -->
+        <div class="card glow glow-strong" style="padding:26px 28px;margin-bottom:20px;overflow:hidden;position:relative;">
+          <div style="position:absolute;right:-40px;top:-60px;width:280px;height:280px;background:radial-gradient(circle, rgba(124,92,255,0.18), transparent 70%);pointer-events:none;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:20px;">
+            <div style="max-width:560px;">
+              <div class="eyebrow" style="margin-bottom:10px;"><span class="bar"></span>DIGITAL PUBLIC SAFETY INTELLIGENCE</div>
+              <h2 style="margin:0 0 10px;font-size:23px;line-height:1.3;">Stop the fraud <span style="color:var(--ink);">before</span> the money moves.</h2>
+              <p style="margin:0;font-size:13.5px;color:var(--muted);line-height:1.65;">One intelligence layer unifying scam detection, counterfeit verification, voice-deepfake analysis and fraud-network mapping — with an explainable risk score behind every decision.</p>
+            </div>
+            <div style="display:flex;gap:26px;">
+              <div><div class="kpi-num" style="color:var(--ink);font-size:24px;">96.2%</div><div style="font-size:10.5px;color:var(--muted2);font-family:var(--font-mono);">PRECISION</div></div>
+              <div><div class="kpi-num" style="color:var(--ink2);font-size:24px;">1.4s</div><div style="font-size:10.5px;color:var(--muted2);font-family:var(--font-mono);">AVG ANALYSIS</div></div>
+              <div><div class="kpi-num" style="color:var(--mint);font-size:24px;">4.1%</div><div style="font-size:10.5px;color:var(--muted2);font-family:var(--font-mono);">FALSE POS.</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI row -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px;">
+          <div class="card glow" style="padding:19px;">
+            <div class="eyebrow">Threats Blocked</div>
+            <div class="kpi-num" style="margin-top:8px;" id="kpi-blocked">0</div>
+            <div style="font-size:11.5px;color:var(--mint);margin-top:5px;font-weight:600;">▲ 12.4% vs last week</div>
+          </div>
+          <div class="card glow" style="padding:19px;">
+            <div class="eyebrow">Active Alerts</div>
+            <div class="kpi-num" style="margin-top:8px;" id="kpi-alerts">0</div>
+            <div style="font-size:11.5px;color:var(--amber);margin-top:5px;font-weight:600;">7 require review</div>
+          </div>
+          <div class="card glow" style="padding:19px;">
+            <div class="eyebrow">Avg Risk Score</div>
+            <div class="kpi-num" style="margin-top:8px;" id="kpi-risk">0</div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:5px;">across all scans (24h)</div>
+          </div>
+          <div class="card glow" style="padding:19px;">
+            <div class="eyebrow">Cases Resolved</div>
+            <div class="kpi-num" style="margin-top:8px;" id="kpi-resolved">0</div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:5px;">this month</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px;">
+          <div class="card glow" style="padding:22px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h3 style="margin:0;font-size:14.5px;font-weight:700;">Fraud Signals — 14 Day Trend</h3>
+              <span class="chip chip-ink">● LIVE</span>
+            </div>
+            <canvas id="chart-trend" height="120"></canvas>
+          </div>
+          <div class="card glow" style="padding:22px;">
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;">Threat Category Mix</h3>
+            <canvas id="chart-mix" height="150"></canvas>
+          </div>
+        </div>
+
+        <!-- Module tiles -->
+        <div class="eyebrow" style="margin:26px 0 12px;"><span class="bar"></span>MODULES IN THIS WORKSPACE</div>
+        <div id="module-tiles" style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;"></div>
+
+        <div class="card glow" style="padding:0;overflow:hidden;">
+          <div style="padding:18px 22px;display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;font-size:14.5px;font-weight:700;">Recent Alerts</h3>
+            <span style="font-size:11.5px;color:var(--ink);cursor:pointer;" onclick="navigateTo('reporting')" class="font-mono">VIEW ALL →</span>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Type</th><th>Source</th><th>Risk</th><th>Status</th><th>Time</th></tr></thead>
+            <tbody id="alerts-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===== SCAM DETECTION VIEW ===== -->
+      <section id="view-scam" class="view">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="card glow" style="padding:24px;">
+            <h3 style="margin:0 0 5px;font-size:15px;font-weight:700;">Analyze a message, link or screenshot</h3>
+            <p style="font-size:12.5px;color:var(--muted);margin:0 0 18px;line-height:1.6;">Paste suspicious SMS / WhatsApp / email text, or upload a screenshot. The classifier checks phishing patterns, urgency cues, spoofed domains and known scam signatures.</p>
+            <textarea id="scam-input" rows="6" placeholder="Paste the message here, e.g. 'Your bank account will be blocked. Click http://sbi-verify-secure.tk to verify KYC immediately...'"></textarea>
+            <div class="upload-zone" style="margin-top:12px;" id="scam-drop" onclick="document.getElementById('scam-file').click()">
+              <input type="file" id="scam-file" style="display:none" accept="image/*" onchange="handleFileMock('scam-drop', this)">
+              <div style="font-size:13px;color:var(--muted);">Drop a screenshot here or <span style="color:var(--ink);">browse files</span></div>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px;">PNG, JPG up to 10MB</div>
+            </div>
+            <button class="btn btn-primary" style="margin-top:16px;width:100%;" onclick="runScamAnalysis()">
+              <span id="scam-run-label">Run AI Analysis</span>
+            </button>
+          </div>
+          <div class="card glow" style="padding:24px;" id="scam-result-panel">
+            <div style="display:flex;align-items:center;justify-content:center;height:100%;min-height:300px;color:var(--muted);font-size:13px;text-align:center;flex-direction:column;gap:10px;" id="scam-empty-state">
+              <div style="font-size:34px;">🛰️</div>
+              Submit content on the left to generate an explainable risk report.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== COUNTERFEIT DETECTION VIEW ===== -->
+      <section id="view-counterfeit" class="view">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="card glow" style="padding:24px;">
+            <h3 style="margin:0 0 5px;font-size:15px;font-weight:700;">Verify currency note authenticity</h3>
+            <p style="font-size:12.5px;color:var(--muted);margin:0 0 18px;line-height:1.6;">Upload a clear photo of the note (front &amp; back). The CV pipeline checks security thread, watermark, micro-lettering, and optically variable ink.</p>
+            <div class="upload-zone" id="cf-drop" onclick="document.getElementById('cf-file').click()">
+              <input type="file" id="cf-file" style="display:none" accept="image/*" onchange="handleFileMock('cf-drop', this)">
+              <div style="font-size:13px;color:var(--muted);">Drop currency image here or <span style="color:var(--ink);">browse files</span></div>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px;">Denomination auto-detected</div>
+            </div>
+            <div style="margin-top:16px;">
+              <label>Denomination (optional hint)</label>
+              <select id="cf-denom"><option>Auto-detect</option><option>₹2000</option><option>₹500</option><option>₹200</option><option>₹100</option><option>₹50</option></select>
+            </div>
+            <button class="btn btn-primary" style="margin-top:16px;width:100%;" onclick="runCounterfeitAnalysis()">
+              <span id="cf-run-label">Run CV Verification</span>
+            </button>
+          </div>
+          <div class="card glow" style="padding:24px;" id="cf-result-panel">
+            <div style="display:flex;align-items:center;justify-content:center;height:100%;min-height:300px;color:var(--muted);font-size:13px;text-align:center;flex-direction:column;gap:10px;" id="cf-empty-state">
+              <div style="font-size:34px;">🔍</div>
+              Upload a note image to check its security features.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== VOICE ANALYSIS VIEW ===== -->
+      <section id="view-voice" class="view">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="card glow" style="padding:24px;">
+            <h3 style="margin:0 0 5px;font-size:15px;font-weight:700;">Detect voice clones &amp; digital-arrest scam calls</h3>
+            <p style="font-size:12.5px;color:var(--muted);margin:0 0 18px;line-height:1.6;">Upload a call recording. Whisper transcribes the audio; the classifier flags synthetic-voice artifacts and known impersonation scripts.</p>
+            <div class="upload-zone" id="voice-drop" onclick="document.getElementById('voice-file').click()">
+              <input type="file" id="voice-file" style="display:none" accept="audio/*" onchange="handleFileMock('voice-drop', this)">
+              <div style="font-size:13px;color:var(--muted);">Drop audio file here or <span style="color:var(--ink);">browse files</span></div>
+              <div style="font-size:11px;color:var(--muted2);margin-top:4px;">MP3, WAV, M4A up to 25MB</div>
+            </div>
+            <button class="btn btn-primary" style="margin-top:16px;width:100%;" onclick="runVoiceAnalysis()">
+              <span id="voice-run-label">Transcribe &amp; Analyze</span>
+            </button>
+          </div>
+          <div class="card glow" style="padding:24px;" id="voice-result-panel">
+            <div style="display:flex;align-items:center;justify-content:center;height:100%;min-height:300px;color:var(--muted);font-size:13px;text-align:center;flex-direction:column;gap:10px;" id="voice-empty-state">
+              <div style="font-size:34px;">🎙️</div>
+              Upload a call recording to check for voice cloning &amp; scam scripts.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== FRAUD GRAPH VIEW ===== -->
+      <section id="view-graph" class="view">
+        <div class="card glow" style="padding:22px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <div>
+              <h3 style="margin:0;font-size:15px;font-weight:700;">Fraud Network Graph</h3>
+              <p style="margin:5px 0 0;font-size:12px;color:var(--muted);">Link analysis across phones, UPI IDs, devices, victims &amp; bank accounts. Click a node for details.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span class="chip chip-rose">● Suspect</span>
+              <span class="chip chip-amber">● Device/UPI</span>
+              <span class="chip chip-ink">● Victim</span>
+              <span class="chip chip-mint">● Bank</span>
+            </div>
+          </div>
+          <svg id="fraud-graph-svg" viewBox="0 0 900 420" style="width:100%;height:420px;"></svg>
+        </div>
+        <div class="card glow" style="padding:20px;" id="graph-node-detail">
+          <div style="color:var(--muted);font-size:13px;">Select a node above to see linked evidence, case notes and connection strength.</div>
+        </div>
+      </section>
+
+      <!-- ===== HEATMAP VIEW ===== -->
+      <section id="view-heatmap" class="view">
+        <div class="card glow" style="padding:22px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3 style="margin:0;font-size:15px;font-weight:700;">Regional Fraud Density Heatmap</h3>
+              <p style="margin:5px 0 0;font-size:12px;color:var(--muted);">Reported incidents per 100k population, last 30 days, by region.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);">
+              <span style="width:12px;height:12px;border-radius:3px;background:#0e7490;display:inline-block;"></span> Low
+              <span style="width:12px;height:12px;border-radius:3px;background:#7c5cff;display:inline-block;margin-left:6px;"></span> Med
+              <span style="width:12px;height:12px;border-radius:3px;background:#ff5470;display:inline-block;margin-left:6px;"></span> High
+            </div>
+          </div>
+          <div id="heatmap-grid" style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;">
+          <div class="card glow" style="padding:22px;">
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;">Top Affected Regions</h3>
+            <div id="top-regions-list" style="display:flex;flex-direction:column;gap:11px;"></div>
+          </div>
+          <div class="card glow" style="padding:22px;">
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;">Incident Type by Region (Sample)</h3>
+            <canvas id="chart-region" height="180"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== AI ASSISTANT VIEW ===== -->
+      <section id="view-assistant" class="view">
+        <div class="card glow" style="padding:0;display:flex;flex-direction:column;height:70vh;overflow:hidden;">
+          <div style="padding:17px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:11px;">
+            <div class="hexbtn" style="background:linear-gradient(135deg,var(--ink),var(--ink2));color:#04060c;">AI</div>
+            <div>
+              <div style="font-size:13.5px;font-weight:700;">Commander Agent</div>
+              <div style="font-size:11px;color:var(--muted);">Orchestrates Scam · Voice · Counterfeit · Fraud-Graph agents · RAG over cyber advisories</div>
+            </div>
+          </div>
+          <div id="chat-log" style="flex:1;overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:14px;"></div>
+          <div style="padding:15px 22px;border-top:1px solid var(--line);display:flex;gap:10px;">
+            <input id="chat-input" placeholder="Ask about a scam pattern, case, or type '/scan'..." onkeydown="if(event.key==='Enter')sendChat()">
+            <button class="btn btn-primary" onclick="sendChat()">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== REPORTING VIEW ===== -->
+      <section id="view-reporting" class="view">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <div class="eyebrow"><span class="bar"></span>CASE &amp; INCIDENT REPORTS</div>
+          <button class="btn btn-ghost" onclick="exportReport()">⬇ Export Summary (.txt)</button>
+        </div>
+        <div class="card glow" style="padding:0;overflow:hidden;">
+          <table>
+            <thead><tr><th>Report ID</th><th>Module</th><th>Submitted By</th><th>Risk</th><th>Status</th><th>Date</th><th></th></tr></thead>
+            <tbody id="reports-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+/* ================= STATE ================= */
+const ROLES = [
+  {id:'citizen', label:'Citizen', icon:'👤'},
+  {id:'police', label:'Police', icon:'🛡️'},
+  {id:'bank', label:'Bank', icon:'🏦'},
+  {id:'telecom', label:'Telecom', icon:'📡'},
+  {id:'admin', label:'Admin', icon:'⚙️'},
+];
+const NAV_BY_ROLE = {
+  citizen:  ['dashboard','scam','counterfeit','voice','assistant','reporting'],
+  police:   ['dashboard','graph','heatmap','scam','voice','reporting','assistant'],
+  bank:     ['dashboard','scam','graph','heatmap','reporting','assistant'],
+  telecom:  ['dashboard','graph','heatmap','voice','reporting','assistant'],
+  admin:    ['dashboard','scam','counterfeit','voice','graph','heatmap','reporting','assistant'],
+};
+const NAV_META = {
+  dashboard:   {label:'Dashboard', icon:'▣', eyebrow:'OVERVIEW', title:'Command Dashboard', color:'var(--ink)'},
+  scam:        {label:'Scam Detection', icon:'⚠', eyebrow:'AI AGENT · SCAM', title:'Scam & Phishing Detection', color:'var(--rose)'},
+  counterfeit: {label:'Counterfeit Check', icon:'💵', eyebrow:'AI AGENT · CV', title:'Counterfeit Currency Detection', color:'var(--amber)'},
+  voice:       {label:'Voice Analysis', icon:'🎙', eyebrow:'AI AGENT · VOICE', title:'Voice & Digital-Arrest Detection', color:'var(--ink2)'},
+  graph:       {label:'Fraud Graph', icon:'◈', eyebrow:'LINK ANALYSIS', title:'Fraud Intelligence Graph', color:'var(--rose)'},
+  heatmap:     {label:'Heatmap', icon:'▦', eyebrow:'SPATIAL ANALYTICS', title:'National Fraud Heatmap', color:'var(--ink2)'},
+  assistant:   {label:'AI Assistant', icon:'✦', eyebrow:'COMMANDER AGENT', title:'AI Assistant', color:'var(--mint)'},
+  reporting:   {label:'Reporting', icon:'▤', eyebrow:'CASE MANAGEMENT', title:'Reports & Evidence Packages', color:'var(--ink)'},
+};
+let currentRole = 'citizen';
+let alertsData = [];
+let reportsData = [];
+let scanCounter = 1000;
+
+/* ================= PARTICLES ================= */
+(function particles(){
+  const c = document.getElementById('particles');
+  const ctx = c.getContext('2d');
+  let w,h,pts=[];
+  function resize(){ w=c.width=window.innerWidth; h=c.height=window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  for(let i=0;i<55;i++){ pts.push({x:Math.random()*w, y:Math.random()*h, vx:(Math.random()-0.5)*0.18, vy:(Math.random()-0.5)*0.18, r:Math.random()*1.6+0.5}); }
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of pts){
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=w; if(p.x>w)p.x=0; if(p.y<0)p.y=h; if(p.y>h)p.y=0;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7);
+      ctx.fillStyle='rgba(124,92,255,0.4)'; ctx.fill();
+    }
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y, d=Math.sqrt(dx*dx+dy*dy);
+        if(d<115){
+          ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[j].x,pts[j].y);
+          ctx.strokeStyle='rgba(34,211,238,'+(0.07*(1-d/115))+')'; ctx.lineWidth=1; ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ================= CLOCK ================= */
+function tickClock(){
+  const el = document.getElementById('topbar-clock');
+  if(el) el.textContent = new Date().toLocaleTimeString('en-IN',{hour12:false});
+}
+setInterval(tickClock,1000); tickClock();
+setInterval(()=>{
+  const el = document.getElementById('sidebar-nodes');
+  if(el) el.textContent = (1284 + Math.floor(Math.random()*40)).toLocaleString();
+},2400);
+
+/* ================= ROLE SWITCH ================= */
+function renderRolePills(){
+  document.getElementById('role-pills').innerHTML = ROLES.map(r=>`
+    <span class="role-pill ${r.id===currentRole?'active':''}" data-role="${r.id}" onclick="switchRole('${r.id}')">${r.icon} ${r.label}</span>`).join('');
+}
+function switchRole(id){
+  currentRole = id;
+  renderRolePills();
+  renderNav();
+  renderModuleTiles();
+  const list = NAV_BY_ROLE[id];
+  navigateTo(list.includes(getCurrentView())? getCurrentView() : 'dashboard');
+}
+function getCurrentView(){
+  const active = document.querySelector('.view.active');
+  return active ? active.id.replace('view-','') : 'dashboard';
+}
+
+/* ================= APP ENTRY ================= */
+function renderNav(){
+  const list = NAV_BY_ROLE[currentRole];
+  document.getElementById('nav-list').innerHTML = list.map(k=>`
+    <div class="nav-item" data-nav="${k}" onclick="navigateTo('${k}')">
+      <span class="navicon">${NAV_META[k].icon}</span> ${NAV_META[k].label}
+    </div>`).join('');
+}
+function renderModuleTiles(){
+  const list = NAV_BY_ROLE[currentRole].filter(k=>k!=='dashboard');
+  const descs = {
+    scam:'Classify messages & screenshots for phishing patterns.',
+    counterfeit:'Verify currency notes via CV security checks.',
+    voice:'Transcribe calls & flag digital-arrest scripts.',
+    graph:'Trace links between suspects, devices & victims.',
+    heatmap:'Visualize fraud density across regions.',
+    assistant:'Ask the Commander Agent about any case.',
+    reporting:'Review and export case evidence packages.',
+  };
+  document.getElementById('module-tiles').innerHTML = list.map(k=>{
+    const m = NAV_META[k];
+    return `<div class="card glow modtile" onclick="navigateTo('${k}')">
+      <div class="modicon" style="background:${m.color}1c;color:${m.color};border:1px solid ${m.color}40;">${m.icon}</div>
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:4px;">${m.label}</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">${descs[k]}</div>
+    </div>`;
+  }).join('');
+}
+function navigateTo(key){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const el = document.getElementById('view-'+key);
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.nav===key));
+  document.getElementById('topbar-eyebrow').textContent = NAV_META[key].eyebrow;
+  document.getElementById('topbar-title').textContent = NAV_META[key].title;
+}
+
+/* ================= SEED DATA ================= */
+const TYPES = ['Phishing SMS','UPI Fraud','Fake KYC Call','Digital Arrest Scam','Counterfeit ₹500','Loan App Scam','SIM Swap','OTP Fraud'];
+const SOURCES = ['Citizen Upload','Bank Flag','Telecom Signal','Police Intake','Auto-Scan'];
+function rand(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function seedData(){
+  alertsData = [];
+  for(let i=0;i<9;i++){
+    const risk = Math.floor(Math.random()*100);
+    alertsData.push({
+      id:'ALT-'+(7000+i), type:rand(TYPES), source:rand(SOURCES), risk,
+      status: risk>70?'Critical':risk>40?'Review':'Monitored',
+      time: (i+1)+'h ago'
+    });
+  }
+  renderAlertsTable();
+  animateKpis();
+  renderCharts();
+}
+function renderAlertsTable(){
+  document.getElementById('alerts-table-body').innerHTML = alertsData.map(a=>`
+    <tr>
+      <td class="font-mono" style="color:var(--muted);">${a.id}</td>
+      <td>${a.type}</td>
+      <td>${a.source}</td>
+      <td>${riskChip(a.risk)}</td>
+      <td>${statusChip(a.status)}</td>
+      <td style="color:var(--muted);">${a.time}</td>
+    </tr>`).join('');
+}
+function riskChip(r){
+  if(r>70) return `<span class="chip chip-rose">${r} · HIGH</span>`;
+  if(r>40) return `<span class="chip chip-amber">${r} · MED</span>`;
+  return `<span class="chip chip-mint">${r} · LOW</span>`;
+}
+function statusChip(s){
+  const cls = s==='Critical'?'chip-rose':s==='Review'?'chip-amber':'chip-ink';
+  return `<span class="chip ${cls}">${s}</span>`;
+}
+function animateKpis(){
+  animateNum('kpi-blocked', 0, 312+Math.floor(Math.random()*40), 900);
+  animateNum('kpi-alerts', 0, alertsData.length + 3, 700);
+  const avgRisk = Math.round(alertsData.reduce((s,a)=>s+a.risk,0)/alertsData.length);
+  animateNum('kpi-risk', 0, avgRisk, 800);
+  animateNum('kpi-resolved', 0, 128+Math.floor(Math.random()*30), 950);
+}
+function animateNum(id, from, to, dur){
+  const el = document.getElementById(id); if(!el) return;
+  const start = performance.now();
+  function step(t){
+    const p = Math.min(1,(t-start)/dur);
+    el.textContent = Math.round(from + (to-from)*(1-Math.pow(1-p,3)));
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ================= CHARTS ================= */
+let trendChart, mixChart, regionChart;
+function renderCharts(){
+  const ctx1 = document.getElementById('chart-trend');
+  if(trendChart) trendChart.destroy();
+  const days = Array.from({length:14},(_,i)=>'D'+(i+1));
+  trendChart = new Chart(ctx1, {
+    type:'line',
+    data:{ labels:days, datasets:[
+      {label:'Detected', data: days.map(()=>40+Math.random()*60), borderColor:'#22d3ee', backgroundColor:'rgba(34,211,238,0.12)', fill:true, tension:0.35, pointRadius:0, borderWidth:2.2},
+      {label:'Blocked', data: days.map(()=>20+Math.random()*40), borderColor:'#7c5cff', backgroundColor:'rgba(124,92,255,0.10)', fill:true, tension:0.35, pointRadius:0, borderWidth:2.2},
+    ]},
+    options:{ plugins:{legend:{labels:{color:'#7a879e', font:{size:10}}}}, scales:{ x:{ticks:{color:'#4d5872',font:{size:9}}, grid:{color:'#141b2e'}}, y:{ticks:{color:'#4d5872',font:{size:9}}, grid:{color:'#141b2e'}} } }
+  });
+  const ctx2 = document.getElementById('chart-mix');
+  if(mixChart) mixChart.destroy();
+  mixChart = new Chart(ctx2, {
+    type:'doughnut',
+    data:{ labels:['Phishing','UPI Fraud','Voice/Deepfake','Counterfeit','Other'], datasets:[{ data:[34,26,16,14,10], backgroundColor:['#22d3ee','#7c5cff','#ff5470','#ffb454','#2ee6a6'], borderWidth:0 }]},
+    options:{ plugins:{legend:{position:'bottom', labels:{color:'#7a879e', font:{size:10}, boxWidth:10}}}, cutout:'68%' }
+  });
+}
+function renderRegionChart(){
+  const ctx = document.getElementById('chart-region');
+  if(regionChart) regionChart.destroy();
+  regionChart = new Chart(ctx, {
+    type:'bar',
+    data:{ labels:['Delhi NCR','Mumbai','Bengaluru','Hyderabad','Jaipur','Ahmedabad'],
+      datasets:[
+        {label:'UPI Fraud', data:[62,54,40,33,28,22], backgroundColor:'#22d3ee'},
+        {label:'Phishing', data:[40,38,45,30,20,18], backgroundColor:'#7c5cff'},
+      ]},
+    options:{ plugins:{legend:{labels:{color:'#7a879e',font:{size:10}}}}, scales:{ x:{stacked:true, ticks:{color:'#4d5872',font:{size:9}}, grid:{display:false}}, y:{stacked:true, ticks:{color:'#4d5872',font:{size:9}}, grid:{color:'#141b2e'}} } }
+  });
+}
+
+/* ================= FILE MOCK ================= */
+function handleFileMock(zoneId, input){
+  const zone = document.getElementById(zoneId);
+  if(input.files && input.files[0]){
+    zone.querySelector('div').innerHTML = '✅ <span style="color:var(--mint);">'+input.files[0].name+'</span> attached';
+  }
+}
+
+/* ================= SCAM DETECTION ================= */
+function runScamAnalysis(){
+  const text = document.getElementById('scam-input').value.trim();
+  const label = document.getElementById('scam-run-label');
+  label.innerHTML = '<span class="spinner"></span> Running classifier…';
+  setTimeout(()=>{
+    label.textContent = 'Run AI Analysis';
+    const signals = [];
+    let score = 8;
+    const lower = text.toLowerCase();
+    if(/http|www\.|\.tk|\.xyz|bit\.ly/.test(lower)){ score+=28; signals.push('Suspicious / shortened URL detected'); }
+    if(/urgent|immediately|blocked|suspend|24 hours|verify now/.test(lower)){ score+=22; signals.push('High-urgency / pressure language'); }
+    if(/otp|pin|cvv|password/.test(lower)){ score+=25; signals.push('Requests sensitive credentials (OTP/PIN/CVV)'); }
+    if(/kyc|re-?kyc/.test(lower)){ score+=15; signals.push('Fake KYC-update pretext'); }
+    if(/police|arrest|digital arrest|court|cbi|customs/.test(lower)){ score+=30; signals.push('Digital-arrest / law-enforcement impersonation pattern'); }
+    if(/prize|lottery|winner|cashback|refund/.test(lower)){ score+=18; signals.push('Too-good-to-be-true reward bait'); }
+    if(text.length===0){ score = 61; signals.push('No text provided — score derived from attached image heuristics'); }
+    score = Math.min(97, score + Math.floor(Math.random()*8));
+    if(signals.length===0) signals.push('No strong phishing markers found in linguistic pattern');
+    renderScamResult(score, signals, text);
+    logReport('Scam Detection', score);
+  }, 1000);
+}
+function renderScamResult(score, signals, text){
+  document.getElementById('scam-empty-state')?.remove();
+  const verdict = score>70?['CRITICAL','var(--rose)']:score>40?['SUSPICIOUS','var(--amber)']:['LOW RISK','var(--mint)'];
+  document.getElementById('scam-result-panel').innerHTML = riskCardTemplate({
+    score, verdictLabel:verdict[0], verdictColor:verdict[1],
+    title:'Scam Classification Result',
+    subtitle: text? ('"'+text.slice(0,70)+(text.length>70?'…':'')+'"') : 'Attached screenshot analyzed',
+    signals,
+    recommendation: score>70? "Do not click any links or share OTP/PIN. Block sender and report to cybercrime.gov.in / 1930 helpline." : score>40? "Treat with caution. Verify via the bank/institution's official app or number before acting." : "No immediate action needed. Stay alert to future messages from this sender."
+  });
+  triggerRing();
+}
+
+/* ================= COUNTERFEIT DETECTION ================= */
+function runCounterfeitAnalysis(){
+  const label = document.getElementById('cf-run-label');
+  label.innerHTML = '<span class="spinner"></span> Running CV pipeline…';
+  setTimeout(()=>{
+    label.textContent = 'Run CV Verification';
+    const checks = [
+      {name:'Security thread continuity', pass: Math.random()>0.22},
+      {name:'Watermark alignment', pass: Math.random()>0.2},
+      {name:'Micro-lettering clarity', pass: Math.random()>0.25},
+      {name:'Optically variable ink shift', pass: Math.random()>0.3},
+      {name:'Serial number font profile', pass: Math.random()>0.15},
+    ];
+    const failed = checks.filter(c=>!c.pass).length;
+    const score = Math.min(96, failed*22 + Math.floor(Math.random()*10) + (failed===0?4:0));
+    const signals = checks.map(c=> (c.pass? '✔ ':'✘ ') + c.name + (c.pass? ' — verified':' — anomaly detected'));
+    renderCfResult(score, signals);
+    logReport('Counterfeit Detection', score);
+  }, 1150);
+}
+function renderCfResult(score, signals){
+  document.getElementById('cf-empty-state')?.remove();
+  const verdict = score>60?['LIKELY COUNTERFEIT','var(--rose)']:score>30?['NEEDS MANUAL REVIEW','var(--amber)']:['LIKELY GENUINE','var(--mint)'];
+  document.getElementById('cf-result-panel').innerHTML = riskCardTemplate({
+    score, verdictLabel:verdict[0], verdictColor:verdict[1],
+    title:'Currency Verification Result',
+    subtitle:'5-point security feature scan',
+    signals,
+    recommendation: score>60? 'Do not accept this note. Retain it and report to the nearest bank branch or police station.' : score>30? 'Inconclusive — compare against a verified note under UV light or submit to a bank counter.' : 'Note passed automated checks. Standard acceptance procedures apply.'
+  });
+  triggerRing();
+}
+
+/* ================= VOICE ANALYSIS ================= */
+const FAKE_TRANSCRIPTS = [
+  "This is Inspector Sharma from Cyber Crime Cell. Your Aadhaar has been linked to a money laundering case. You must stay on this call and transfer funds to a 'safe government account' for verification, or you will be arrested within the hour.",
+  "Hi, this is Priya from your bank's KYC department. Your account will be suspended in 24 hours unless you share the OTP sent to your phone right now to reactivate it.",
+  "Hello, congratulations, you've been selected for a cashback offer of ₹50,000. To claim it, please share your UPI PIN so we can credit the amount instantly.",
+];
+function runVoiceAnalysis(){
+  const label = document.getElementById('voice-run-label');
+  label.innerHTML = '<span class="spinner"></span> Transcribing (Whisper)…';
+  setTimeout(()=>{
+    label.textContent = 'Transcribe & Analyze';
+    const transcript = rand(FAKE_TRANSCRIPTS);
+    const lower = transcript.toLowerCase();
+    let score = 20; const signals=[];
+    const cloneLikelihood = Math.floor(30+Math.random()*60);
+    signals.push('Synthetic-voice likelihood: '+cloneLikelihood+'% (spectral artifact analysis)');
+    if(cloneLikelihood>55){ score+=30; }
+    if(/arrest|cyber crime cell|money laundering|stay on this call/.test(lower)){ score+=35; signals.push('Matches "digital arrest" scam script pattern'); }
+    if(/otp|upi pin|share the otp/.test(lower)){ score+=25; signals.push('Requests OTP / UPI PIN — classic fraud indicator'); }
+    if(/cashback|selected|congratulations/.test(lower)){ score+=18; signals.push('Reward-bait framing detected'); }
+    score = Math.min(97, score);
+    renderVoiceResult(score, signals, transcript);
+    logReport('Voice Analysis', score);
+  }, 1350);
+}
+function renderVoiceResult(score, signals, transcript){
+  document.getElementById('voice-empty-state')?.remove();
+  const verdict = score>70?['HIGH-RISK SCAM CALL','var(--rose)']:score>40?['SUSPICIOUS CALL','var(--amber)']:['LOW RISK','var(--mint)'];
+  document.getElementById('voice-result-panel').innerHTML = riskCardTemplate({
+    score, verdictLabel:verdict[0], verdictColor:verdict[1],
+    title:'Voice Intelligence Result',
+    subtitle:'Transcript: "'+transcript.slice(0,90)+'…"',
+    signals,
+    recommendation: score>70? 'This matches a known digital-arrest / impersonation script. Hang up, do not transfer funds, and report via cybercrime.gov.in or 1930.' : score>40? 'Verify caller identity through an official channel before taking any action.' : 'No strong scam indicators found in this call.'
+  });
+  triggerRing();
+}
+
+/* ================= SHARED RISK CARD ================= */
+function riskCardTemplate({score, verdictLabel, verdictColor, title, subtitle, signals, recommendation}){
+  const circumference = 2*Math.PI*58;
+  return `
+    <div>
+      <div style="display:flex;gap:22px;align-items:center;margin-bottom:18px;flex-wrap:wrap;">
+        <div class="ring-wrap">
+          <svg width="132" height="132" viewBox="0 0 140 140">
+            <circle class="ring-bg" cx="70" cy="70" r="58" fill="none" stroke-width="9"/>
+            <circle class="ring-val" cx="70" cy="70" r="58" fill="none" stroke-width="9"
+              stroke="${verdictColor}" stroke-dasharray="${circumference}" stroke-dashoffset="${circumference}"
+              id="ring-anim" data-target="${circumference - (score/100)*circumference}"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div class="font-display" style="font-size:27px;font-weight:700;">${score}</div>
+            <div style="font-size:9px;color:var(--muted2);letter-spacing:0.06em;font-family:var(--font-mono);">RISK SCORE</div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:180px;">
+          <span class="chip" style="border-color:${verdictColor};color:${verdictColor};background:${verdictColor}18;font-size:11.5px;padding:5px 12px;">${verdictLabel}</span>
+          <h3 style="margin:10px 0 4px;font-size:15px;font-weight:700;">${title}</h3>
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">${subtitle}</div>
+        </div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <div class="eyebrow" style="margin-bottom:9px;"><span class="bar"></span>EXPLAINABLE SIGNALS</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${signals.map(s=>`<div style="font-size:12.5px;padding:9px 12px;background:rgba(255,255,255,0.022);border:1px solid var(--line);border-radius:9px;">${s}</div>`).join('')}
+        </div>
+      </div>
+      <div style="padding:13px 15px;border-radius:11px;background:${verdictColor}12;border:1px solid ${verdictColor}38;">
+        <div class="eyebrow" style="margin-bottom:5px;color:${verdictColor};">RECOMMENDED ACTION</div>
+        <div style="font-size:12.5px;line-height:1.55;">${recommendation}</div>
+      </div>
+    </div>`;
+}
+function triggerRing(){
+  requestAnimationFrame(()=>{
+    setTimeout(()=>{
+      const r=document.getElementById('ring-anim'); if(!r) return;
+      r.style.strokeDashoffset = r.getAttribute('data-target');
+    }, 40);
+  });
+}
+
+/* ================= FRAUD GRAPH ================= */
+function renderFraudGraph(){
+  const svg = document.getElementById('fraud-graph-svg');
+  const nodes = [
+    {id:'suspect1', x:450, y:80, r:22, color:'#ff5470', label:'+91 98XXX221', type:'Suspect Phone', detail:'Linked to 4 reported UPI frauds in the last 21 days. SIM registered with mismatched KYC.'},
+    {id:'upi1', x:270, y:180, r:16, color:'#ffb454', label:'UPI: fraud221@ok', type:'UPI ID', detail:'Received funds from 6 distinct victim accounts. Created 9 days ago.'},
+    {id:'device1', x:630, y:180, r:16, color:'#ffb454', label:'Device #A12F', type:'Device Fingerprint', detail:'Same device used to register 3 other flagged UPI IDs.'},
+    {id:'victim1', x:120, y:300, r:14, color:'#22d3ee', label:'Victim R.K.', type:'Victim', detail:'Reported ₹42,000 loss via fake KYC call on 2 Jul.'},
+    {id:'victim2', x:270, y:340, r:14, color:'#22d3ee', label:'Victim S.M.', type:'Victim', detail:'Reported ₹18,500 loss via phishing SMS on 4 Jul.'},
+    {id:'bank1', x:450, y:300, r:16, color:'#2ee6a6', label:'Bank: XYZ0091', type:'Bank Account', detail:'Mule account, 14 inbound transfers flagged by AML in 30 days.'},
+    {id:'victim3', x:630, y:340, r:14, color:'#22d3ee', label:'Victim A.P.', type:'Victim', detail:'Reported ₹9,200 loss via digital-arrest call on 6 Jul.'},
+    {id:'suspect2', x:780, y:220, r:18, color:'#ff5470', label:'+91 97XXX884', type:'Suspect Phone', detail:'Same call-center cluster as suspect1, active in 3 states.'},
+  ];
+  const edges = [['suspect1','upi1'],['suspect1','device1'],['upi1','victim1'],['upi1','victim2'],['device1','bank1'],['device1','victim3'],['bank1','victim2'],['suspect1','suspect2'],['suspect2','device1']];
+  let html = '';
+  edges.forEach(([a,b])=>{
+    const A = nodes.find(n=>n.id===a), B = nodes.find(n=>n.id===b);
+    html += `<line class="edge-line" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+  });
+  nodes.forEach(n=>{
+    html += `<g class="node-glow" style="cursor:pointer;color:${n.color}" onclick='showNodeDetail(${JSON.stringify(n).replace(/'/g,"&apos;")})'>
+      <circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${n.color}22" stroke="${n.color}" stroke-width="1.6"/>
+      <text x="${n.x}" y="${n.y+n.r+16}" fill="#9fb0cc" font-size="10.5" font-family="JetBrains Mono" text-anchor="middle">${n.label}</text>
+    </g>`;
+  });
+  svg.innerHTML = html;
+}
+function showNodeDetail(n){
+  document.getElementById('graph-node-detail').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;">
+      <div>
+        <span class="chip" style="border-color:${n.color};color:${n.color};background:${n.color}18;">${n.type}</span>
+        <h3 style="margin:11px 0 5px;font-size:15px;font-weight:700;">${n.label}</h3>
+        <div style="font-size:12.5px;color:var(--muted);max-width:520px;line-height:1.55;">${n.detail}</div>
+      </div>
+      <button class="btn btn-primary" onclick="alert('Evidence package for ${n.label} compiled — see Reporting tab.'); logReport('Fraud Graph Node — '+'${n.type}', 68);">Generate Evidence Package</button>
+    </div>`;
+}
+
+/* ================= HEATMAP ================= */
+const REGIONS = ['Delhi','Mumbai','Bengaluru','Hyderabad','Chennai','Kolkata','Pune','Jaipur','Ahmedabad','Lucknow','Chandigarh','Kochi','Indore','Bhopal','Patna','Surat','Nagpur','Coimbatore','Guwahati','Ranchi','Goa','Vellore','Vizag','Varanasi'];
+function renderHeatmap(){
+  const grid = document.getElementById('heatmap-grid');
+  const cells = REGIONS.map(name=>{
+    const val = Math.floor(Math.random()*100);
+    const color = val>65 ? '#ff5470' : val>35 ? '#7c5cff' : '#0e7490';
+    return {name, val, color};
+  });
+  grid.innerHTML = cells.map(c=>`
+    <div class="heat-cell" title="${c.name}: ${c.val} incidents/100k" style="height:54px;background:${c.color};opacity:${0.35+c.val/150};display:flex;align-items:center;justify-content:center;">
+      <span style="font-size:9.5px;font-family:'JetBrains Mono';color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.5);">${c.name.slice(0,3).toUpperCase()}</span>
+    </div>`).join('');
+  cells.sort((a,b)=>b.val-a.val);
+  document.getElementById('top-regions-list').innerHTML = cells.slice(0,6).map(c=>`
+    <div style="display:flex;align-items:center;gap:11px;">
+      <div style="width:72px;font-size:12.5px;font-weight:600;">${c.name}</div>
+      <div style="flex:1;height:8px;border-radius:4px;background:#141b2e;overflow:hidden;">
+        <div style="height:100%;width:${c.val}%;background:${c.color};"></div>
+      </div>
+      <div class="font-mono" style="width:32px;text-align:right;font-size:11.5px;color:var(--muted);">${c.val}</div>
+    </div>`).join('');
+  renderRegionChart();
+}
+
+/* ================= AI ASSISTANT ================= */
+function initChatWelcome(){
+  document.getElementById('chat-log').innerHTML = '';
+  addChat('ai', "I'm the Commander Agent — I coordinate the Scam, Voice, Counterfeit and Fraud-Graph agents and pull guidance from cyber-advisory and legal knowledge bases. Ask me about a scam pattern, a case, or type a suspicious message to check it.");
+}
+function addChat(who, text){
+  const log = document.getElementById('chat-log');
+  const bubble = document.createElement('div');
+  bubble.style.display='flex'; bubble.style.justifyContent = who==='ai'?'flex-start':'flex-end';
+  bubble.innerHTML = `<div class="${who==='ai'?'chat-bubble-ai':'chat-bubble-user'}" style="padding:12px 15px;max-width:75%;font-size:13.5px;line-height:1.55;">${text}</div>`;
+  log.appendChild(bubble);
+  log.scrollTop = log.scrollHeight;
+}
+function sendChat(){
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if(!msg) return;
+  addChat('user', msg);
+  input.value = '';
+  setTimeout(()=>{
+    addChat('ai', '<span class="spinner"></span>');
+    setTimeout(()=>{
+      document.getElementById('chat-log').lastChild.remove();
+      addChat('ai', assistantReply(msg));
+    }, 650);
+  }, 150);
+}
+function assistantReply(msg){
+  const lower = msg.toLowerCase();
+  if(/digital arrest/.test(lower)) return "Digital-arrest scams impersonate police/CBI/customs officials over video or voice calls, claiming your identity is linked to a crime and demanding you stay on-call while transferring money to a 'verification account'. Real law enforcement never conducts arrests or investigations over a call — hang up and report to 1930.";
+  if(/upi/.test(lower)) return "UPI fraud typically involves a fake 'collect request' disguised as a refund, or a scammer asking you to enter your UPI PIN to 'receive' money — PINs are only needed to send money, never to receive it. I can route this to the Fraud Graph agent to check if the UPI ID is already flagged.";
+  if(/otp/.test(lower)) return "Never share an OTP over call, SMS reply, or with anyone claiming to be from a bank, telecom operator, or government office — legitimate institutions never ask for it. I'll flag this pattern to the Scam Detection agent.";
+  if(/counterfeit|fake note|currency/.test(lower)) return "You can verify currency under the Counterfeit Detection tab — the CV pipeline checks the security thread, watermark, micro-lettering and colour-shift ink against RBI specifications.";
+  if(/report|case/.test(lower)) return "I can compile an evidence package (transcript/image + risk signals + timeline) and file it under Reporting. Would you like me to open a new case now?";
+  if(/scan|check this/.test(lower)) return "Paste the suspicious text into the Scam Detection tab, or drop a screenshot — I'll run it through the phishing classifier and give you an explainable risk score in under 2 seconds.";
+  return "Noted — I've logged this in the case context. For a full analysis, try the Scam Detection, Voice Analysis or Counterfeit tabs, or ask me about a specific scam type like 'UPI fraud' or 'digital arrest'.";
+}
+
+/* ================= REPORTING ================= */
+function logReport(module, risk){
+  scanCounter++;
+  reportsData.unshift({
+    id:'RPT-'+scanCounter, module, by: ROLES.find(r=>r.id===currentRole).label,
+    risk, status: risk>70?'Escalated':risk>40?'Under Review':'Closed',
+    date: new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short'})
+  });
+  renderReports();
+}
+function renderReports(){
+  if(reportsData.length===0){
+    for(let i=0;i<6;i++){
+      const risk = Math.floor(Math.random()*100);
+      reportsData.push({id:'RPT-'+(2000+i), module: rand(['Scam Detection','Voice Analysis','Counterfeit Detection','Fraud Graph']), by: rand(['Citizen','Bank','Police']), risk, status: risk>70?'Escalated':risk>40?'Under Review':'Closed', date:'0'+(i+1)+' Jul'});
+    }
+  }
+  document.getElementById('reports-table-body').innerHTML = reportsData.map(r=>`
+    <tr>
+      <td class="font-mono" style="color:var(--muted);">${r.id}</td>
+      <td>${r.module}</td>
+      <td>${r.by}</td>
+      <td>${riskChip(r.risk)}</td>
+      <td><span class="chip ${r.status==='Escalated'?'chip-rose':r.status==='Under Review'?'chip-amber':'chip-mint'}">${r.status}</span></td>
+      <td style="color:var(--muted);">${r.date}</td>
+      <td><span style="font-size:11.5px;color:var(--ink);cursor:pointer;font-weight:600;" onclick="alert('Evidence package ${r.id} — ready for download.')">View →</span></td>
+    </tr>`).join('');
+}
+function exportReport(){
+  const lines = ['SENTINEL ONE AI — CASE SUMMARY EXPORT', 'Generated: '+new Date().toString(), '', ...reportsData.map(r=>`${r.id} | ${r.module} | Risk ${r.risk} | ${r.status} | ${r.date}`)];
+  const blob = new Blob([lines.join('\\n')], {type:'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sentinel_report_summary.txt'; a.click();
+}
+
+/* ================= INIT ================= */
+renderRolePills();
+renderNav();
+renderModuleTiles();
+seedData();
+renderFraudGraph();
+renderHeatmap();
+renderReports();
+initChatWelcome();
+navigateTo('dashboard');
+</script>
+</body>
+</html>
